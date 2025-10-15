@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>บันทึกทรงขนตาลูกค้า (Lash Record Keeper)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+            background-color: #f7f3f0;
+            box-sizing: border-box;
+        }
+        .card {
+            box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+        }
+        .btn-primary {
+            background-color: #e91e63;
+            color: white;
+            transition: background-color 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: #d81b60;
+        }
+        .record-item {
+            border-left: 5px solid #e91e63;
+        }
+        .loading-ring {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        @media (max-width: 640px) {
+            .container {
+                padding: 0.5rem;
+            }
+        }
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+        }
+        .toast.show {
+            transform: translateX(0);
+        }
+        .photo-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        .photo-modal.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .photo-modal img {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body class="min-h-full flex flex-col items-center p-4">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg">
+        <span id="toast-message">บันทึกสำเร็จ!</span>
+    </div>
+
+    <!-- Photo Modal -->
+    <div id="photo-modal" class="photo-modal" onclick="closePhotoModal()">
+        <img id="modal-img" src="" alt="รูปขนตา">
+        <button onclick="closePhotoModal()" class="absolute top-4 right-4 text-white text-2xl bg-black bg-opacity-50 rounded-full w-10 h-10 flex items-center justify-center">×</button>
+    </div>
+
+    <!-- Main Application Container -->
+    <div class="container max-w-4xl w-full mx-auto">
+        <header class="text-center py-6">
+            <h1 class="text-3xl font-bold text-gray-800">👁️ บันทึกทรงขนตาลูกค้า</h1>
+            <p id="tech-id" class="text-sm text-green-600 mt-1">✅ เปิดใช้งานแล้ว - พร้อมบันทึกข้อมูล</p>
+        </header>
+
+        <!-- New Record Form -->
+        <section class="bg-white p-6 rounded-xl card mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">บันทึกรายการใหม่</h2>
+            <form id="record-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                <!-- Client Name -->
+                <div>
+                    <label for="clientName" class="block text-sm font-medium text-gray-600">ชื่อลูกค้า*</label>
+                    <input type="text" id="clientName" name="clientName" required class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                </div>
+
+                <!-- Client Phone Number -->
+                <div>
+                    <label for="phoneNumber" class="block text-sm font-medium text-gray-600">เบอร์โทรลูกค้า</label>
+                    <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="08XXXXXXXX" class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                </div>
+               
+                <!-- Technician Name -->
+                <div>
+                    <label for="technicianName" class="block text-sm font-medium text-gray-600">ชื่อช่างผู้ทำ*</label>
+                    <input type="text" id="technicianName" name="technicianName" required placeholder="เช่น ช่าง A, ช่าง B" class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                </div>
+
+                <!-- Date -->
+                <div>
+                    <label for="date" class="block text-sm font-medium text-gray-600">วันที่ทำ*</label>
+                    <input type="date" id="date" name="date" required class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                </div>
+
+                <!-- Lash Style -->
+                <div>
+                    <label for="lashStyle" class="block text-sm font-medium text-gray-600">ทรงขนตา*</label>
+                    <select id="lashStyle" name="lashStyle" required class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                        <option value="">เลือกทรงขนตา</option>
+                        <option value="Classic">Classic (คลาสสิค)</option>
+                        <option value="ตัว Y">ตัว Y</option>
+                        <option value="Volume 3D">Volume 3D</option>
+                        <option value="Volume 4D">Volume 4D</option>
+                        <option value="Volume 6D">Volume 6D</option>
+                        <option value="Mega Volume">Mega Volume</option>
+                        <option value="Wispy">Wispy (เส้นเบา)</option>
+                        <option value="Kim-K">Kim-K</option>
+                        <option value="Wetlook">Wetlook (เปียกน้ำ)</option>
+                        <option value="Volume จับช่อสด">Volume จับช่อสด</option>
+                        <option value="เวียดนาม">เวียดนาม</option>
+                        <option value="การ์ตูน">การ์ตูน</option>
+                        <option value="Soft Wetlook">Soft Wetlook</option>
+                    </select>
+                </div>
+
+                <!-- Curl Type -->
+                <div>
+                    <label for="curlType" class="block text-sm font-medium text-gray-600">ความโค้ง*</label>
+                    <select id="curlType" name="curlType" required class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                        <option value="">เลือกความโค้ง</option>
+                        <option value="J">J Curl (โค้งน้อย)</option>
+                        <option value="B">B Curl (โค้งเล็กน้อย)</option>
+                        <option value="C">C Curl (โค้งปานกลาง)</option>
+                        <option value="CC">CC Curl (โค้งมาก)</option>
+                        <option value="D">D Curl (โค้งมากที่สุด)</option>
+                        <option value="L">L Curl (โค้งตรงปลาย)</option>
+                        <option value="M">M Curl (โค้งกลม)</option>
+                    </select>
+                </div>
+
+                <!-- Length -->
+                <div>
+                    <label for="length" class="block text-sm font-medium text-gray-600">ความยาว (มม.)*</label>
+                    <input type="text" id="length" name="length" required placeholder="เช่น 8-12, 10-14" class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                </div>
+
+                <!-- Thickness -->
+                <div>
+                    <label for="thickness" class="block text-sm font-medium text-gray-600">ความหนา*</label>
+                    <select id="thickness" name="thickness" required class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                        <option value="">เลือกความหนา</option>
+                        <option value="0.03">0.03 (บางมาก)</option>
+                        <option value="0.05">0.05 (บาง)</option>
+                        <option value="0.07">0.07 (ปานกลาง)</option>
+                        <option value="0.10">0.10 (หนา)</option>
+                        <option value="0.12">0.12 (หนามาก)</option>
+                        <option value="0.15">0.15 (หนาที่สุด)</option>
+                    </select>
+                </div>
+
+                <!-- Photo Upload -->
+                <div class="sm:col-span-2">
+                    <label class="block text-sm font-medium text-gray-600 mb-2">รูปภาพขนตาหลังต่อ</label>
+                    <div class="max-w-sm">
+                        <input type="file" id="afterPhoto" accept="image/*" capture="camera" class="hidden">
+                        <button type="button" onclick="document.getElementById('afterPhoto').click()" class="w-full h-32 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center hover:border-pink-400 transition-colors">
+                            <div id="afterPreview" class="hidden w-full h-full rounded-lg overflow-hidden">
+                                <img id="afterImg" class="w-full h-full object-cover">
+                            </div>
+                            <div id="afterPlaceholder" class="text-center">
+                                <svg class="mx-auto h-8 w-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0118.07 7H19a2 2 0 012 2v9a2 2 0 01-2-2V9z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                </svg>
+                                <p class="text-xs text-gray-500 mt-1">ถ่ายรูปหลังต่อ</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div class="sm:col-span-2">
+                    <label for="notes" class="block text-sm font-medium text-gray-600">หมายเหตุ</label>
+                    <textarea id="notes" name="notes" rows="3" placeholder="บันทึกเพิ่มเติม เช่น ปฏิกิริยาแพ้, ความต้องการพิเศษ" class="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500"></textarea>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="sm:col-span-2">
+                    <button type="submit" id="submit-btn" class="w-full btn-primary py-3 px-6 rounded-lg font-semibold text-lg hover:shadow-lg transition-all duration-200">
+                        <span id="submit-text">บันทึกข้อมูล</span>
+                        <span id="submit-loading" class="hidden">
+                            <span class="loading-ring"></span> กำลังบันทึก...
+                        </span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Search Section -->
+        <section class="bg-white p-6 rounded-xl card mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">ค้นหาข้อมูลลูกค้า</h2>
+            <div class="flex flex-col sm:flex-row gap-4">
+                <input type="text" id="search-input" placeholder="ค้นหาด้วยชื่อลูกค้า หรือเบอร์โทร" class="flex-1 rounded-lg border border-gray-300 shadow-sm p-2.5 focus:border-pink-500 focus:ring-pink-500">
+                <button id="search-btn" class="btn-primary py-2.5 px-6 rounded-lg font-semibold hover:shadow-lg transition-all duration-200">
+                    🔍 ค้นหา
+                </button>
+                <button id="clear-search-btn" class="bg-gray-500 hover:bg-gray-600 text-white py-2.5 px-6 rounded-lg font-semibold transition-all duration-200">
+                    ล้างการค้นหา
+                </button>
+            </div>
+        </section>
+
+        <!-- Records List -->
+        <section class="bg-white p-6 rounded-xl card">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold text-gray-700">ประวัติการทำขนตา</h2>
+                <span id="record-count" class="text-sm text-gray-500">ทั้งหมด 0 รายการ</span>
+            </div>
+            
+            <div id="records-container" class="space-y-4">
+                <div class="text-center py-8 text-gray-500">
+                    ยังไม่มีข้อมูลการทำขนตา<br>
+                    <span class="text-sm">เริ่มต้นด้วยการบันทึกรายการแรกของคุณ</span>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Initialize the application
+        let records = JSON.parse(localStorage.getItem('lashRecords')) || [];
+        let filteredRecords = [...records];
+
+        // Set today's date as default
+        document.getElementById('date').valueAsDate = new Date();
+
+        // Photo upload handler
+        document.getElementById('afterPhoto').addEventListener('change', function(e) {
+            handlePhotoUpload(e, 'after');
+        });
+
+        function handlePhotoUpload(event, type) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById(`${type}Preview`);
+                    const img = document.getElementById(`${type}Img`);
+                    const placeholder = document.getElementById(`${type}Placeholder`);
+                    
+                    img.src = e.target.result;
+                    preview.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function openPhotoModal(src) {
+            const modal = document.getElementById('photo-modal');
+            const modalImg = document.getElementById('modal-img');
+            modalImg.src = src;
+            modal.classList.add('show');
+        }
+
+        function closePhotoModal() {
+            const modal = document.getElementById('photo-modal');
+            modal.classList.remove('show');
+        }
+
+        // Form submission
+        document.getElementById('record-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submit-btn');
+            const submitText = document.getElementById('submit-text');
+            const submitLoading = document.getElementById('submit-loading');
+            
+            // Show loading state
+            submitText.classList.add('hidden');
+            submitLoading.classList.remove('hidden');
+            submitBtn.disabled = true;
+            
+            // Simulate processing time
+            setTimeout(() => {
+                const formData = new FormData(this);
+                
+                // Get photo data
+                const afterImg = document.getElementById('afterImg').src;
+                
+                const record = {
+                    id: Date.now(),
+                    clientName: formData.get('clientName'),
+                    phoneNumber: formData.get('phoneNumber'),
+                    technicianName: formData.get('technicianName'),
+                    date: formData.get('date'),
+                    lashStyle: formData.get('lashStyle'),
+                    curlType: formData.get('curlType'),
+                    length: formData.get('length'),
+                    thickness: formData.get('thickness'),
+                    notes: formData.get('notes'),
+                    afterPhoto: afterImg && afterImg !== window.location.href ? afterImg : null,
+                    createdAt: new Date().toISOString()
+                };
+                
+                records.unshift(record);
+                localStorage.setItem('lashRecords', JSON.stringify(records));
+                
+                // Reset form and photos
+                this.reset();
+                document.getElementById('date').valueAsDate = new Date();
+                resetPhotoUploads();
+                
+                // Update display
+                filteredRecords = [...records];
+                displayRecords();
+                showToast('บันทึกข้อมูลสำเร็จ! 🎉');
+                
+                // Reset button state
+                submitText.classList.remove('hidden');
+                submitLoading.classList.add('hidden');
+                submitBtn.disabled = false;
+            }, 1000);
+        });
+
+        function resetPhotoUploads() {
+            const preview = document.getElementById('afterPreview');
+            const placeholder = document.getElementById('afterPlaceholder');
+            const img = document.getElementById('afterImg');
+            
+            preview.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            img.src = '';
+        }
+
+        // Search functionality
+        document.getElementById('search-btn').addEventListener('click', performSearch);
+        document.getElementById('search-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+
+        document.getElementById('clear-search-btn').addEventListener('click', function() {
+            document.getElementById('search-input').value = '';
+            filteredRecords = [...records];
+            displayRecords();
+        });
+
+        function performSearch() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase().trim();
+            if (searchTerm === '') {
+                filteredRecords = [...records];
+            } else {
+                filteredRecords = records.filter(record => 
+                    record.clientName.toLowerCase().includes(searchTerm) ||
+                    (record.phoneNumber && record.phoneNumber.includes(searchTerm))
+                );
+            }
+            displayRecords();
+        }
+
+        function displayRecords() {
+            const container = document.getElementById('records-container');
+            const countElement = document.getElementById('record-count');
+            
+            countElement.textContent = `ทั้งหมด ${filteredRecords.length} รายการ`;
+            
+            if (filteredRecords.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        ${records.length === 0 ? 
+                            'ยังไม่มีข้อมูลการทำขนตา<br><span class="text-sm">เริ่มต้นด้วยการบันทึกรายการแรกของคุณ</span>' :
+                            'ไม่พบข้อมูลที่ค้นหา<br><span class="text-sm">ลองใช้คำค้นหาอื่น</span>'
+                        }
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = filteredRecords.map(record => `
+                <div class="record-item bg-gray-50 p-4 rounded-lg">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <h3 class="font-semibold text-lg text-gray-800">${record.clientName}</h3>
+                            ${record.phoneNumber ? `<p class="text-sm text-gray-600">📞 ${record.phoneNumber}</p>` : ''}
+                        </div>
+                        <button onclick="deleteRecord(${record.id})" class="text-red-500 hover:text-red-700 text-sm font-medium">
+                            🗑️ ลบ
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm mb-3">
+                        <div><span class="font-medium">วันที่:</span> ${formatDate(record.date)}</div>
+                        <div><span class="font-medium">ช่าง:</span> ${record.technicianName}</div>
+                        <div><span class="font-medium">ทรง:</span> ${record.lashStyle}</div>
+                        <div><span class="font-medium">ความโค้ง:</span> ${record.curlType}</div>
+                        <div><span class="font-medium">ความยาว:</span> ${record.length} มม.</div>
+                        <div><span class="font-medium">ความหนา:</span> ${record.thickness}</div>
+                    </div>
+                    
+                    ${record.afterPhoto ? `
+                        <div class="mb-3">
+                            <p class="text-sm font-medium text-gray-600 mb-2">รูปภาพหลังต่อ:</p>
+                            <div class="text-center inline-block">
+                                <img src="${record.afterPhoto}" alt="หลังต่อ" class="w-20 h-20 object-cover rounded cursor-pointer border-2 border-gray-200" onclick="openPhotoModal('${record.afterPhoto}')">
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    ${record.notes ? `<div class="mt-3 p-3 bg-yellow-50 rounded border-l-4 border-yellow-400">
+                        <p class="text-sm"><span class="font-medium">หมายเหตุ:</span> ${record.notes}</p>
+                    </div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function deleteRecord(id) {
+            // Create inline confirmation
+            const recordElement = event.target.closest('.record-item');
+            const originalContent = recordElement.innerHTML;
+            
+            recordElement.innerHTML = `
+                <div class="text-center py-4">
+                    <p class="text-gray-700 mb-4">ต้องการลบข้อมูลนี้หรือไม่?</p>
+                    <div class="space-x-4">
+                        <button onclick="confirmDelete(${id})" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded font-medium">
+                            ยืนยันลบ
+                        </button>
+                        <button onclick="cancelDelete(${id}, \`${originalContent.replace(/`/g, '\\`').replace(/\$/g, '\\$')}\`)" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded font-medium">
+                            ยกเลิก
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function confirmDelete(id) {
+            records = records.filter(record => record.id !== id);
+            localStorage.setItem('lashRecords', JSON.stringify(records));
+            filteredRecords = filteredRecords.filter(record => record.id !== id);
+            displayRecords();
+            showToast('ลบข้อมูลสำเร็จ', 'bg-red-500');
+        }
+
+        function cancelDelete(id, originalContent) {
+            const recordElement = document.querySelector(`[onclick="confirmDelete(${id})"]`).closest('.record-item');
+            recordElement.innerHTML = originalContent;
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('th-TH', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        function showToast(message, bgColor = 'bg-green-500') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            
+            toast.className = `toast ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg`;
+            toastMessage.textContent = message;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Initialize display
+        displayRecords();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'98ededf4956e9af4',t:'MTc2MDUxNjc2NS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
